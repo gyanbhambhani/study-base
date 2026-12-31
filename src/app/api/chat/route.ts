@@ -15,6 +15,13 @@ type WireMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
 const MODEL = process.env.STUDYBASE_MODEL || "gpt-4o";
 const MAX_TOOL_ROUNDS = 4;
+// "if-configured": without a Tavily key the model isn't offered web search,
+// instead of telling students that a key is missing.
+const TOOLS =
+  process.env.STUDYBASE_WEB_SEARCH === "if-configured" &&
+  !process.env.TAVILY_API_KEY
+    ? TOOL_DEFS.filter((t) => t.function.name !== "web_search")
+    : TOOL_DEFS;
 // Rough char budget (~4 chars/token => ~60k tokens for history). gpt-4o has
 // a 128k context; we leave plenty of headroom for system prompt + output.
 const HISTORY_CHAR_BUDGET = 240_000;
@@ -157,7 +164,7 @@ export async function POST(req: NextRequest) {
           const stream = await openai.chat.completions.create({
             model: MODEL,
             messages: convo,
-            tools: isLast ? undefined : TOOL_DEFS,
+            tools: isLast ? undefined : TOOLS,
             tool_choice: isLast ? undefined : "auto",
             temperature: 0.4,
             stream: true,

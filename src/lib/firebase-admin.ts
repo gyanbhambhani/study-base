@@ -1,5 +1,6 @@
 import { initializeApp, cert, getApps, type App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { openResourceFile } from "@/lib/resourceFile";
 
 // Lazy init so a missing/invalid GOOGLE_CREDENTIALS_JSON doesn't blow up
 // `next build`'s "collect page data" step (which evaluates route modules).
@@ -33,7 +34,13 @@ function ensureApp(): App {
 
 export const db: Firestore = new Proxy({} as Firestore, {
   get(_target, prop, receiver) {
-    if (!_db) _db = getFirestore(ensureApp());
+    if (!_db) {
+      const file = process.env.STUDYBASE_RESOURCES_FILE;
+      _db =
+        file && !process.env.GOOGLE_CREDENTIALS_JSON
+          ? openResourceFile(file)
+          : getFirestore(ensureApp());
+    }
     const value = Reflect.get(_db, prop, receiver);
     return typeof value === "function" ? value.bind(_db) : value;
   },
