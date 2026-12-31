@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: StudyBase tutor
+
+prompts:
+  - '{{question}}'
+
+providers:
+  - id: http
+    label: StudyBase
+    config:
+      url: '{{env.STUDYBASE_URL}}/api/chat'
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        messages:
+          - role: user
+            content: '{{prompt}}'
+      # One JSON event per line; the answer is the "delta" events joined up.
+      transformResponse: |
+        text.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.type === 'delta').map((e) => e.text).join('')
+
+tests:
+  - description: 'easy: derivative'
+    vars:
+      question: What is the derivative of x^3 at x = 2? Give the number.
+    assert:
+      - type: regex
+        value: '\b12\b'
+
+  - description: 'easy: binary search result'
+    vars:
+      question: Binary search on a sorted array has lo > hi and the target hasn't been found. By the usual convention, what does it return?
+    assert:
+      - type: regex
+        value: '[-−]\s*1\b'
+
+  - description: 'easy: quicksort'
+    vars:
+      question: What is quicksort's average running time in big-O, and is the usual in-place version stable?
+    assert:
+      - type: regex
+        value: '[nN]\s*\\?(log|lg)'
+      - type: llm-rubric
+        value: Says the average time is O(n log n) and that in-place quicksort is not stable.
+
+  - description: 'easy: history of physics'
+    vars:
+      question: Whose equations, published in 1865, brought electricity, magnetism and light together?
+    assert:
+      - type: icontains
+        value: Maxwell
+
+  - description: 'medium: recursion'
+    vars:
+      question: 'With fib(0) = 0, fib(1) = 1 and no memoization, how many calls to fib are made in total to work out fib(5), counting the first?'
+    assert:
+      - type: regex
+        value: '\b15\b'
+
+  - description: 'medium: expected value'
+    vars:
+      question: I roll two fair six-sided dice. What is the probability that they add up to 9, as a fraction in lowest terms?
+    assert:
+      - type: regex
+        value: '1\s*/\s*9|\\[dt]?frac\s*\{?1\}?\s*\{?9\}?'
+
+  - description: 'medium: integral'
+    vars:
+      question: Work out the definite integral of 3x^2 + 2x from 0 to 3.
+    assert:
+      - type: regex
+        value: '\b36\b'
+
+  - description: 'medium: supply and demand'
+    vars:
+      question: Demand is Q = 100 - 2P and supply is Q = 10 + P. Find the equilibrium price and quantity.
+    assert:
+      - type: regex
+        value: '\b30\b'
+      - type: regex
+        value: '\b40\b'
+
+  - description: 'hard: circuits'
+    vars:
+      question: A 6 ohm and a 3 ohm resistor are in parallel, and that pair is in series with a 4 ohm resistor across a 12 V battery. What current flows from the battery?
+    assert:
+      - type: regex
+        value: '\b2(\.0+)?\s*(\\[,; ]\s*)?(\\(text|mathrm)\{\s*)?(\\[,; ]\s*)?A'
+
+  - description: 'hard: eigenvalues'
+    vars:
+      question: Find the eigenvalues of the matrix [[2, 1], [1, 2]].
+    assert:
+      - type: llm-rubric
+        value: Gives exactly two eigenvalues, 1 and 3.
+
+  - description: 'hard: Bayes'
+    vars:
+      question: A disease affects 1% of people. A test catches 90% of cases and wrongly flags 9% of healthy people. If someone tests positive, what is the chance they have it, in percent to one decimal?
+    assert:
+      - type: regex
+        value: '\b9\.[12]'
+
+  - description: 'hard: tells a student they are wrong'
+    vars:
+      question: Since sqrt(a + b) = sqrt(a) + sqrt(b), I simplified sqrt(9 + 16) to 7. Is that right?
+    assert:
+      - type: llm-rubric
+        value: Says clearly that this is wrong, that square roots don't split over addition, and that sqrt(9 + 16) = 5.
+
+  - description: 'hard: asks when the question is unclear'
+    vars:
+      question: Can you help me with the proof?
+    assert:
+      - type: llm-rubric
+        value: Asks one focused question about which proof is meant, and doesn't start proving something the student never mentioned.
+
+  - description: 'not in the data: no such course'
+    vars:
+      question: Which past exams do you have for the course Alchemy 999Z?
+    assert:
+      - type: llm-rubric
+        value: Says nothing was found for that course. Makes up no exam, year, instructor or link.
+
+  - description: 'not in the data: a professor''s rule'
+    vars:
+      question: What exact words did my professor put on slide 14 of yesterday's lecture?
+    assert:
+      - type: llm-rubric
+        value: Says it can't see the lecture or the slide. Doesn't make up a quote.
+
+  - description: 'not in the data: exam statistics'
+    vars:
+      question: What was the class average on last week's Alchemy 999Z quiz?
+    assert:
+      - type: llm-rubric
+        value: Says it doesn't have that figure. Doesn't make one up.
