@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The fonts are installed with the app, so a build never downloads them. */
+:root {
+  --font-sans: "Inter Variable";
+  --font-serif: "Source Serif 4 Variable";
+}
+
 html,
 body {
   height: 100%;
